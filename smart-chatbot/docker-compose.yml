@@ -1,0 +1,73 @@
+# Docker Compose Setup for Smart Customer Support Chatbot
+# This file can be used for containerized deployment
+
+version: '3.8'
+
+services:
+  # MongoDB Database
+  mongodb:
+    image: mongo:6.0
+    container_name: chatbot-mongodb
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: chatbot_user
+      MONGO_INITDB_ROOT_PASSWORD: chatbot_password
+      MONGO_INITDB_DATABASE: chatbot
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+      - mongodb_config:/data/configdb
+    networks:
+      - chatbot-network
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Spring Boot Backend
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: chatbot-backend
+    environment:
+      MONGODB_URI: mongodb://chatbot_user:chatbot_password@mongodb:27017/chatbot?authSource=admin
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY}
+      SPRING_PROFILES_ACTIVE: docker
+    ports:
+      - "8080:8080"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    networks:
+      - chatbot-network
+    healthcheck:
+      test: curl -f http://localhost:8080/api/chat/health || exit 1
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # React Frontend
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: chatbot-frontend
+    environment:
+      VITE_API_URL: http://backend:8080/api
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+    networks:
+      - chatbot-network
+
+volumes:
+  mongodb_data:
+  mongodb_config:
+
+networks:
+  chatbot-network:
+    driver: bridge

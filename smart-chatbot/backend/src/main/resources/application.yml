@@ -1,0 +1,30 @@
+spring:
+  application:
+    name: smart-chatbot
+  data:
+    mongodb:
+      uri: ${MONGODB_URI:mongodb+srv://username:password@cluster.mongodb.net/chatbot?retryWrites=true&w=majority}
+      auto-index-creation: true
+
+  jackson:
+    default-property-inclusion: non_null
+    serialization:
+      write-dates-as-timestamps: false
+
+server:
+  port: 8080
+  servlet:
+    context-path: /api
+
+logging:
+  level:
+    root: INFO
+    com.chatbot: DEBUG
+
+# LLM Configuration
+llm:
+  openrouter:
+    api-key: ${OPENROUTER_API_KEY:}
+    base-url: https://openrouter.ai/api/v1
+    model: openai/gpt-3.5-turbo
+    timeout: 30000
